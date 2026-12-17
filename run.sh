@@ -24,6 +24,7 @@ SHARED_PATH="${SHARED_PATH:-$(pwd)}"
 NUM_SESSIONS="${NUM_SESSIONS:-3}"
 IMAGE="${IMAGE:-openwrt}"
 KERNEL="${KERNEL:-linux-next/arch/x86/boot/bzImage}"
+QBOOT="${QBOOT:-qboot/build/bios.bin}"
 # tap: bridge from virtual-network.sh (needs root once)
 # mcast: QEMU multicast hub on the host loopback, no root needed
 NETWORK="${NETWORK:-tap}"
@@ -42,7 +43,7 @@ openwrt)
 debian)
 	BASE_IMG="${BASE_IMG:-debian.qcow2}"
 	BASE_IMG_FMT=qcow2
-	BOOTARGS+=("-bios" "qboot/build/bios.bin")
+	BOOTARGS+=("-bios" "${QBOOT}")
 	BOOTARGS+=("-kernel" "${KERNEL}")
 	BOOTARGS+=("-append" "root=/dev/sda rw console=hvc0 nokaslr tsc=reliable no_timer_check noreplace-smp rootfstype=ext4 rcupdate.rcu_expedited=1 reboot=t pci=lastbus=0 i8042.direct=1 i8042.dumbkbd=1 i8042.nopnp=1 i8042.noaux=1 no_hash_pointers")
 	BOOTARGS+=("-device" "virtconsole,chardev=charconsole0,id=console0")
@@ -52,6 +53,23 @@ debian)
 	exit 1
 	;;
 esac
+
+# fail before any instance was started
+missing() {
+	echo "$1 is missing, create it with $2" >&2
+	exit 1
+}
+
+if [ ! -e "${BASE_IMG}" ]; then
+	case "${IMAGE}" in
+	openwrt) missing "${BASE_IMG}" "an OpenWrt x86-64 build" ;;
+	debian) missing "${BASE_IMG}" "./create-debian-image.sh" ;;
+	esac
+fi
+if [ "${IMAGE}" = debian ]; then
+	[ -e "${KERNEL}" ] || missing "${KERNEL}" "./setup-linux-next.sh"
+	[ -e "${QBOOT}" ] || missing "${QBOOT}" "./setup-qboot.sh"
+fi
 
 if [ "${BATCH}" = 0 ] && [ -z "${STY}" ]; then
 	echo "must be started inside a screen session (or use BATCH=1)" >&2

@@ -20,6 +20,16 @@ Files
 ``create-debian-image.sh``
   create ``debian.qcow2`` for ``IMAGE=debian`` (no root rights needed)
 
+``setup-linux-next.sh``
+  clone, configure and build the kernel for ``IMAGE=debian`` in
+  ``linux-next/``
+
+``setup-qboot.sh``
+  clone and build the qboot firmware for ``IMAGE=debian`` in ``qboot/``
+
+``kernel.config``, ``kernel-kcsan.config``
+  kernel configuration fragments for ``setup-linux-next.sh``
+
 ``virtual-network.sh``
   create the bridge ``br-qemu`` with one tap interface per instance
   (needs root rights)
@@ -46,6 +56,28 @@ The Debian image can be created with:
 It needs ``mmdebstrap``, ``e2fsprogs`` (1.47.1 or later) and
 ``qemu-img``. Settings like the Debian release or the SSH keys for root
 are described at the top of the script.
+
+The kernel for the Debian image is created with:
+
+.. code-block:: sh
+
+  ./setup-linux-next.sh
+
+It clones linux-next when ``linux-next/`` does not exist yet, configures
+it with ``kernel.config`` and builds it. An existing tree is not
+updated. Additional fragments can be given as arguments, e.g.
+``./setup-linux-next.sh kernel-kcsan.config`` to replace KASAN with
+KCSAN. ``REFERENCE=<local kernel repository>`` or ``DEPTH=1`` reduce the
+download for the clone.
+
+The firmware for the Debian image is created with:
+
+.. code-block:: sh
+
+  ./setup-qboot.sh
+
+``run.sh`` stops with a hint to these scripts when the image, the kernel
+or the firmware is missing.
 
 Create ``test-init.sh``, e.g. from the example:
 
@@ -91,6 +123,9 @@ environment:
 ``KERNEL``
   kernel for the ``debian`` image (default:
   ``linux-next/arch/x86/boot/bzImage``)
+
+``QBOOT``
+  firmware for the ``debian`` image (default: ``qboot/build/bios.bin``)
 
 ``NUM_SESSIONS``
   number of instances (default: 3)

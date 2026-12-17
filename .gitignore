@@ -9,5 +9,9 @@
 !/README.rst
 !/create-debian-image.sh
 !/examples/
+!/kernel.config
+!/kernel-kcsan.config
 !/run.sh
+!/setup-linux-next.sh
+!/setup-qboot.sh
 !/virtual-network.sh
