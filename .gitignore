@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT
+
+# This directory is also the shared path of the instances. It contains
+# images, kernel sources and test data. Only track the files of this
+# repository.
+/*
+!/.gitignore
+!/LICENSES/
+!/README.rst
+!/examples/
+!/run.sh
+!/virtual-network.sh

@@ -1,0 +1,103 @@
+.. SPDX-License-Identifier: MIT
+
+=============================
+Emulation environment scripts
+=============================
+
+Scripts to run multiple QEMU instances which are connected through a
+virtual network. They are used to test batman-adv and other mesh
+protocols with unmodified Linux kernels.
+
+The setup is described in detail in the devtools documentation:
+https://www.open-mesh.org/doc/devtools/Emulation_Environment.html
+
+Files
+=====
+
+``run.sh``
+  start the instances, interactive (inside screen) or in batch mode
+
+``virtual-network.sh``
+  create the bridge ``br-qemu`` with one tap interface per instance
+  (needs root rights)
+
+``examples/test-init-debian.sh``
+  example for ``test-init.sh`` with the Debian image. ``test-init.sh`` is
+  started in each instance during boot
+
+This directory is the shared path. It is mounted as ``/host`` in the
+instances. The image (``openwrt-x86-64-combined-ext4.img`` or
+``debian.qcow2``), ``qboot/`` and the kernel (``linux-next/``) are
+expected here too. ``.gitignore`` therefore ignores everything except
+the files of this repository.
+
+Usage
+=====
+
+Create ``test-init.sh``, e.g. from the example:
+
+.. code-block:: sh
+
+  cp examples/test-init-debian.sh test-init.sh
+
+Interactive
+-----------
+
+.. code-block:: sh
+
+  screen
+  ./virtual-network.sh
+  ./run.sh
+
+Each instance gets its own screen window with the serial console. The
+QEMU monitor is reached with ``Ctrl-a c``. It is also available on
+``machines/monitor<N>.sock``.
+
+Batch
+-----
+
+.. code-block:: sh
+
+  NETWORK=mcast BATCH=1 ./run.sh
+
+The instances run the test from ``test-init.sh`` and power off.
+``run.sh`` prints the result of each instance and exits with 0 only when
+all of them passed. The console logs are stored in
+``machines/console<N>.log``. ``NETWORK=mcast`` needs neither root
+rights nor ``virtual-network.sh``.
+
+Settings
+--------
+
+The settings at the top of ``run.sh`` can be overridden from the
+environment:
+
+``IMAGE``
+  ``openwrt`` (default) or ``debian``
+
+``KERNEL``
+  kernel for the ``debian`` image (default:
+  ``linux-next/arch/x86/boot/bzImage``)
+
+``NUM_SESSIONS``
+  number of instances (default: 3)
+
+``NETWORK``
+  ``tap`` (default, from ``virtual-network.sh``) or ``mcast``
+
+``BATCH``
+  ``1`` to enable the batch mode
+
+``TIMEOUT``
+  timeout in seconds for the batch mode (default: 300)
+
+``SPLAT_REGEX``
+  console log patterns which fail a batch run
+
+Local defaults can be stored in ``run.conf``, which is not tracked. The
+environment still has priority when they are set like this:
+
+.. code-block:: sh
+
+  : "${IMAGE:=debian}"
+  : "${NUM_SESSIONS:=2}"
