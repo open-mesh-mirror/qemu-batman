@@ -17,6 +17,9 @@ Files
 ``run.sh``
   start the instances, interactive (inside screen) or in batch mode
 
+``create-debian-image.sh``
+  create ``debian.qcow2`` for ``IMAGE=debian`` (no root rights needed)
+
 ``virtual-network.sh``
   create the bridge ``br-qemu`` with one tap interface per instance
   (needs root rights)
@@ -33,6 +36,16 @@ the files of this repository.
 
 Usage
 =====
+
+The Debian image can be created with:
+
+.. code-block:: sh
+
+  ./create-debian-image.sh
+
+It needs ``mmdebstrap``, ``e2fsprogs`` (1.47.1 or later) and
+``qemu-img``. Settings like the Debian release or the SSH keys for root
+are described at the top of the script.
 
 Create ``test-init.sh``, e.g. from the example:
 

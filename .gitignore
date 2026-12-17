@@ -7,6 +7,7 @@
 !/.gitignore
 !/LICENSES/
 !/README.rst
+!/create-debian-image.sh
 !/examples/
 !/run.sh
 !/virtual-network.sh
