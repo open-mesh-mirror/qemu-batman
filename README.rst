@@ -107,8 +107,9 @@ environment:
 ``SPLAT_REGEX``
   console log patterns which fail a batch run
 
-Local defaults can be stored in ``run.conf``, which is not tracked. The
-environment still has priority when they are set like this:
+Local defaults can be stored in ``run.conf``, which is not tracked. It
+is read by ``run.sh`` and ``virtual-network.sh``. The environment still
+has priority when the defaults are set like this:
 
 .. code-block:: sh
 
