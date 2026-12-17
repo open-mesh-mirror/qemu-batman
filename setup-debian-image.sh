@@ -5,8 +5,8 @@
 #
 # Usage: ./setup-debian-image.sh
 #
-# Requires mmdebstrap, e2fsprogs (>= 1.47.1) and qemu-img. The current
-# user needs subuid/subgid ranges for user namespaces.
+# Requires mmdebstrap, uidmap, e2fsprogs (>= 1.47.1) and qemu-img. The
+# current user needs subuid/subgid ranges for user namespaces.
 #
 # Settings can be overridden from the environment:
 #   OUTPUT     image file (default: debian.qcow2)
@@ -100,6 +100,48 @@ EOF
 	rm -rf "$root"/var/lib/apt/lists/*
 }
 
+# mmdebstrap --mode=unshare maps the users of the new system to the
+# subordinate IDs of the current user
+check_subids() {
+	local user uid file start missing=()
+
+	if ! command -v newuidmap > /dev/null || ! command -v newgidmap > /dev/null; then
+		echo "error: newuidmap or newgidmap not found, install the uidmap package" >&2
+		exit 1
+	fi
+
+	user="$(id -un)"
+	uid="$(id -u)"
+	for file in /etc/subuid /etc/subgid; do
+		if ! awk -F: -v user="${user}" -v uid="${uid}" \
+			'$1 == user || $1 == uid { found = 1 } END { exit !found }' \
+			"${file}" 2> /dev/null; then
+			missing+=("${file}")
+		fi
+	done
+
+	if [ "${#missing[@]}" = 0 ]; then
+		return
+	fi
+
+	# first ID after all existing ranges
+	start="$(cat /etc/subuid /etc/subgid 2> /dev/null | awk -F: '
+		BEGIN { s = 100000 }
+		NF >= 3 && $2 + $3 > s { s = $2 + $3 }
+		END { print s }')"
+
+	for file in "${missing[@]}"; do
+		echo "error: no subordinate ID range for ${user} in ${file}" >&2
+	done
+	cat >&2 << EOF
+mmdebstrap needs ranges in /etc/subuid and /etc/subgid to create the
+image without root rights. Add them once as root:
+
+  usermod --add-subuids ${start}-$((start + 65535)) --add-subgids ${start}-$((start + 65535)) ${user}
+EOF
+	exit 1
+}
+
 if [ "$1" = "--customize" ]; then
 	customize "$2"
 	exit 0
@@ -109,6 +151,8 @@ if [ -e "${OUTPUT}" ] && [ "${FORCE}" != 1 ]; then
 	echo "${OUTPUT} already exists, use FORCE=1 to recreate it"
 	exit 0
 fi
+
+check_subids
 
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "${tmpdir}"' EXIT

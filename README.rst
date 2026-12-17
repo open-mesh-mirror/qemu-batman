@@ -61,9 +61,21 @@ The Debian image can be created with:
 
   ./setup-debian-image.sh
 
-It needs ``mmdebstrap``, ``e2fsprogs`` (1.47.1 or later) and
+It needs ``mmdebstrap``, ``uidmap``, ``e2fsprogs`` (1.47.1 or later) and
 ``qemu-img``. Settings like the Debian release or the SSH keys for root
 are described at the top of the script.
+
+The user also needs a range of subordinate UIDs and GIDs in
+``/etc/subuid`` and ``/etc/subgid``. Older accounts may not have one. It
+can be added once as root, with a range which no other entry in these
+files uses:
+
+.. code-block:: sh
+
+  usermod --add-subuids 100000-165535 --add-subgids 100000-165535 <user>
+
+The script prints this command with a free range when the entry is
+missing.
 
 The kernel for the Debian image is created with:
 
