@@ -26,6 +26,7 @@ IMAGE="${IMAGE:-openwrt}"
 KERNEL="${KERNEL:-linux-next/arch/x86/boot/bzImage}"
 QBOOT="${QBOOT:-qboot/build/bios.bin}"
 # tap: bridge from setup-network.sh (needs root once)
+# vde: vde_switch + wirefilter links from setup-network.sh, no root needed
 # mcast: QEMU multicast hub on the host loopback, no root needed
 NETWORK="${NETWORK:-tap}"
 BATCH="${BATCH:-0}"
@@ -85,6 +86,15 @@ if [ "${NETWORK}" = tap ]; then
 	done
 fi
 
+if [ "${NETWORK}" = vde ]; then
+	for i in $(seq 1 "${NUM_SESSIONS}"); do
+		if [ ! -S "machines/vde/switch$i.ctl/ctl" ]; then
+			echo "NETWORK=vde ./setup-network.sh must be started first to create switch$i" >&2
+			exit 1
+		fi
+	done
+fi
+
 mkdir -p machines
 chattr +C machines 2>/dev/null || true
 rm -f machines/batch machines/barrier-* machines/console*.log machines/*.sock
@@ -105,6 +115,9 @@ for i in $(seq 1 "${NUM_SESSIONS}"); do
 		;;
 	mcast)
 		MESH_NIC="socket,mcast=230.0.0.1:1234,localaddr=127.0.0.1,model=virtio,mac=${mac}"
+		;;
+	vde)
+		MESH_NIC="vde,sock=$(pwd)/machines/vde/switch$i.ctl,port=1,model=virtio,mac=${mac}"
 		;;
 	*)
 		echo "unknown NETWORK ${NETWORK}" >&2

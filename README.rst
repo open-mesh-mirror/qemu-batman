@@ -26,14 +26,21 @@ Files
   ``linux-next/``
 
 ``setup-network.sh``
-  create the bridge ``br-qemu`` with one tap interface per instance
-  (needs root rights)
+  create the virtual network: bridge ``br-qemu`` with one tap interface
+  per instance (needs root rights) or vde switches with wirefilter links
+  (``NETWORK=vde``)
+
+``setup-vde.sh``
+  clone, patch and build vde-2 in ``vde/`` for ``NETWORK=vde``
 
 ``setup-qboot.sh``
   clone and build the qboot firmware for ``IMAGE=debian`` in ``qboot/``
 
 ``kernel.config``, ``kernel-kcsan.config``
   kernel configuration fragments for ``setup-linux-next.sh``
+
+``patches/vde-2/``
+  patches for vde-2: coloured ports and larger frames
 
 ``examples/test-init-debian.sh``
   example for ``test-init.sh`` with the Debian image. ``test-init.sh`` is
@@ -112,6 +119,25 @@ all of them passed. The console logs are stored in
 ``machines/console<N>.log``. ``NETWORK=mcast`` needs neither root
 rights nor ``setup-network.sh``.
 
+Topologies with vde
+-------------------
+
+The tap and mcast networks connect all instances to a single broadcast
+domain. With ``NETWORK=vde``, each instance gets its own vde switch and
+only the links from ``VDE_LINKS`` exist. Each link can have its own
+loss, delay or bandwidth limit. No root rights are needed:
+
+.. code-block:: sh
+
+  ./setup-vde.sh
+  NETWORK=vde VDE_LINKS="1 2; 2 3 -l 30" ./setup-network.sh
+  NETWORK=vde BATCH=1 ./run.sh
+
+The switches use coloured ports from ``patches/vde-2/``: packets are
+forwarded from the instance to its links and from the links to the
+instance, but not from one link to another one. The vde switches of
+the distributions don't support this.
+
 Settings
 --------
 
@@ -132,7 +158,14 @@ environment:
   number of instances (default: 3)
 
 ``NETWORK``
-  ``tap`` (default, from ``setup-network.sh``) or ``mcast``
+  ``tap`` (default, from ``setup-network.sh``), ``vde`` (from
+  ``setup-network.sh``) or ``mcast``
+
+``VDE_LINKS``
+  links between the instances for ``NETWORK=vde``, e.g.
+  ``"1 2; 2 3; 1 3 -l 60"``. Each link can have wirefilter options like
+  loss (``-l``), delay (``-d``) or bandwidth (``-b``). Default: chain
+  ``1-2-3-...``
 
 ``BATCH``
   ``1`` to enable the batch mode
@@ -151,3 +184,10 @@ has priority when the defaults are set like this:
 
   : "${IMAGE:=debian}"
   : "${NUM_SESSIONS:=2}"
+
+License
+=======
+
+The scripts and documentation are licensed under the MIT license. The
+patches in ``patches/vde-2/`` are licensed under the GPL-2.0 like vde-2
+itself.

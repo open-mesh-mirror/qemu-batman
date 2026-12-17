@@ -10,8 +10,10 @@
 !/examples/
 !/kernel-kcsan.config
 !/kernel.config
+!/patches/
 !/run.sh
 !/setup-debian-image.sh
 !/setup-linux-next.sh
 !/setup-network.sh
 !/setup-qboot.sh
+!/setup-vde.sh

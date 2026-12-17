@@ -1,0 +1,266 @@
+From d61ba37048f0830f4d1c43cffd79c3d3a94d34eb Mon Sep 17 00:00:00 2001
+From: Simon Wunderlich <sw@simonwunderlich.de>
+Date: Thu, 17 Dec 2026 18:49:46 +0100
+Subject: [PATCH 1/2] vde_switch: add colourful ports
+
+Each port gets a colour. In colourful mode, packets are only forwarded
+to ports with a different colour than the incoming port.
+
+This allows to connect several switches with wirefilter without
+creating a single broadcast domain: the port of the virtual machine
+gets colour 1, the ports of the wirefilter links colour 0. Packets then
+only travel from the machine to its links and from the links to the
+machine, but not from one link to another one.
+
+New commands:
+
+* port/setcolourful 0/1
+* port/setcolour N COLOUR
+
+Based on vde2-2.3.2_colour.patch from the open-mesh devtools
+documentation.
+---
+ src/vde_switch/port.c | 90 ++++++++++++++++++++++++++++++++-----------
+ src/vde_switch/port.h |  1 +
+ 2 files changed, 68 insertions(+), 23 deletions(-)
+
+diff --git a/src/vde_switch/port.c b/src/vde_switch/port.c
+index d279f5a..60b4f5a 100644
+--- a/src/vde_switch/port.c
++++ b/src/vde_switch/port.c
+@@ -103,6 +103,7 @@ struct endpoint {
+ struct port {
+ 	struct endpoint *ep;
+ 	int flag;
++	int colour;
+ 	/* sender is already inside ms, but it needs one more memaccess */
+ 	int (*sender)(int fd_ctl, int fd_data, void *packet, int len, int port);
+ 	struct mod_support *ms;
+@@ -160,6 +161,7 @@ static int alloc_port(unsigned int portno)
+ 				EVENTOUT(DBGPORTNEW,i);
+ 
+ 				portv[i]=port;
++				port->colour=0;
+ 				port->ep=NULL;
+ 				port->user=port->group=port->curuser=-1;
+ #ifdef FSTP
+@@ -462,6 +464,10 @@ int portflag(int op,int f)
+ 	 })
+ #endif
+ 
++/* colourful mode: only forward between ports with different colours */
++#define COLOUR_ALLOWED(DST, SRC) \
++	(!(pflag & COLOURFUL_TAG) || portv[DST]->colour != portv[SRC]->colour)
++
+ #ifdef FSTP
+ 
+ /* functions for FSTP */
+@@ -609,12 +615,12 @@ void handle_in_packet(struct endpoint *ep,  struct packet *packet, int len)
+ 			int i;
+ #ifndef VDE_PQ2
+ 			for(i = 0; i < numports; i++)
+-				if((i != port) && (portv[i] != NULL))
++				if((i != port) && (portv[i] != NULL) && COLOUR_ALLOWED(i, port))
+ 					SEND_PACKET_PORT(portv[i],i,packet,len);
+ #else
+ 			void *tmpbuf=NULL;
+ 			for(i = 0; i < numports; i++)
+-				if((i != port) && (portv[i] != NULL))
++				if((i != port) && (portv[i] != NULL) && COLOUR_ALLOWED(i, port))
+ 					SEND_PACKET_PORT(portv[i],i,packet,len,&tmpbuf);
+ #endif
+ 		} else { /* This is a switch, not a HUB! */
+@@ -659,35 +665,35 @@ void handle_in_packet(struct endpoint *ep,  struct packet *packet, int len)
+ 					int i;
+ #ifndef VDE_PQ2
+ 					ba_FORALL(vlant[vlan].bctag,numports,
+-							({if (i != port) SEND_PACKET_PORT(portv[i],i,packet,len);}),i);
++							({if (i != port && COLOUR_ALLOWED(i, port)) SEND_PACKET_PORT(portv[i],i,packet,len);}),i);
+ 					packet=TAG2UNTAG(packet,len);
+ 					ba_FORALL(vlant[vlan].bcuntag,numports,
+-							({if (i != port) SEND_PACKET_PORT(portv[i],i,packet,len);}),i);
++							({if (i != port && COLOUR_ALLOWED(i, port)) SEND_PACKET_PORT(portv[i],i,packet,len);}),i);
+ #else
+ 					void *tmpbuft=NULL;
+ 					void *tmpbufu=NULL;
+ 					ba_FORALL(vlant[vlan].bctag,numports,
+-							({if (i != port) SEND_PACKET_PORT(portv[i],i,packet,len,&tmpbuft);}),i);
++							({if (i != port && COLOUR_ALLOWED(i, port)) SEND_PACKET_PORT(portv[i],i,packet,len,&tmpbuft);}),i);
+ 					packet=TAG2UNTAG(packet,len);
+ 					ba_FORALL(vlant[vlan].bcuntag,numports,
+-							({if (i != port) SEND_PACKET_PORT(portv[i],i,packet,len,&tmpbufu);}),i);
++							({if (i != port && COLOUR_ALLOWED(i, port)) SEND_PACKET_PORT(portv[i],i,packet,len,&tmpbufu);}),i);
+ #endif
+ 				} else { /* untagged */
+ 					int i;
+ #ifndef VDE_PQ2
+ 					ba_FORALL(vlant[vlan].bcuntag,numports,
+-							({if (i != port) SEND_PACKET_PORT(portv[i],i,packet,len);}),i);
++							({if (i != port && COLOUR_ALLOWED(i, port)) SEND_PACKET_PORT(portv[i],i,packet,len);}),i);
+ 					packet=UNTAG2TAG(packet,vlan,len);
+ 					ba_FORALL(vlant[vlan].bctag,numports,
+-							({if (i != port) SEND_PACKET_PORT(portv[i],i,packet,len);}),i);
++							({if (i != port && COLOUR_ALLOWED(i, port)) SEND_PACKET_PORT(portv[i],i,packet,len);}),i);
+ #else
+ 					void *tmpbufu=NULL;
+ 					void *tmpbuft=NULL;
+ 					ba_FORALL(vlant[vlan].bcuntag,numports,
+-							({if (i != port) SEND_PACKET_PORT(portv[i],i,packet,len,&tmpbufu);}),i);
++							({if (i != port && COLOUR_ALLOWED(i, port)) SEND_PACKET_PORT(portv[i],i,packet,len,&tmpbufu);}),i);
+ 					packet=UNTAG2TAG(packet,vlan,len);
+ 					ba_FORALL(vlant[vlan].bctag,numports,
+-							({if (i != port) SEND_PACKET_PORT(portv[i],i,packet,len,&tmpbuft);}),i);
++							({if (i != port && COLOUR_ALLOWED(i, port)) SEND_PACKET_PORT(portv[i],i,packet,len,&tmpbuft);}),i);
+ #endif
+ 				}
+ 			}
+@@ -699,35 +705,47 @@ void handle_in_packet(struct endpoint *ep,  struct packet *packet, int len)
+ #ifndef VDE_PQ2
+ 				if (tagged) {
+ 					if (portv[tarport]->vlanuntag==vlan) { /* TAG->UNTAG */
+-						packet = TAG2UNTAG(packet,len);
+-						SEND_PACKET_PORT(portv[tarport],tarport,packet,len);
++						if COLOUR_ALLOWED(tarport, port) {
++							packet = TAG2UNTAG(packet,len);
++							SEND_PACKET_PORT(portv[tarport],tarport,packet,len);
++						}
+ 					} else {                               /* TAG->TAG */
+-						SEND_PACKET_PORT(portv[tarport],tarport,packet,len);
++						if COLOUR_ALLOWED(tarport, port)
++							SEND_PACKET_PORT(portv[tarport],tarport,packet,len);
+ 					}
+ 				} else {
+ 					if (portv[tarport]->vlanuntag==vlan) { /* UNTAG->UNTAG */
+-						SEND_PACKET_PORT(portv[tarport],tarport,packet,len);
++						if COLOUR_ALLOWED(tarport, port)
++							SEND_PACKET_PORT(portv[tarport],tarport,packet,len);
+ 					} else {                              /* UNTAG->TAG */
+-						packet = UNTAG2TAG(packet,vlan,len);
+-						SEND_PACKET_PORT(portv[tarport],tarport,packet,len);
++						if COLOUR_ALLOWED(tarport, port) {
++							packet = UNTAG2TAG(packet,vlan,len);
++							SEND_PACKET_PORT(portv[tarport],tarport,packet,len);
++						}
+ 					}
+ 				}
+ #else
+ 				if (tagged) {
+ 					void *tmpbuf=NULL;
+ 					if (portv[tarport]->vlanuntag==vlan) { /* TAG->UNTAG */
+-						packet = TAG2UNTAG(packet,len);
+-						SEND_PACKET_PORT(portv[tarport],tarport,packet,len,&tmpbuf);
++						if COLOUR_ALLOWED(tarport, port) {
++							packet = TAG2UNTAG(packet,len);
++							SEND_PACKET_PORT(portv[tarport],tarport,packet,len,&tmpbuf);
++						}
+ 					} else {                               /* TAG->TAG */
+-						SEND_PACKET_PORT(portv[tarport],tarport,packet,len,&tmpbuf);
++						if COLOUR_ALLOWED(tarport, port)
++							SEND_PACKET_PORT(portv[tarport],tarport,packet,len,&tmpbuf);
+ 					}
+ 				} else {
+ 					void *tmpbuf=NULL;
+ 					if (portv[tarport]->vlanuntag==vlan) { /* UNTAG->UNTAG */
+-						SEND_PACKET_PORT(portv[tarport],tarport,packet,len,&tmpbuf);
++						if COLOUR_ALLOWED(tarport, port)
++							SEND_PACKET_PORT(portv[tarport],tarport,packet,len,&tmpbuf);
+ 					} else {                              /* UNTAG->TAG */
+-						packet = UNTAG2TAG(packet,vlan,len);
+-						SEND_PACKET_PORT(portv[tarport],tarport,packet,len,&tmpbuf);
++						if COLOUR_ALLOWED(tarport, port) {
++							packet = UNTAG2TAG(packet,vlan,len);
++							SEND_PACKET_PORT(portv[tarport],tarport,packet,len,&tmpbuf);
++						}
+ 					}
+ 				}
+ #endif
+@@ -742,6 +760,7 @@ static int showinfo(FILE *fd)
+ {
+ 	printoutc(fd,"Numports=%d",external_numports());
+ 	printoutc(fd,"HUB=%s",(pflag & HUB_TAG)?"true":"false");
++	printoutc(fd,"COLOURFUL=%s",(pflag & COLOURFUL_TAG)?"true":"false");
+ #ifdef PORTCOUNTERS
+ 	printoutc(fd,"counters=true");
+ #else
+@@ -948,6 +967,19 @@ static int epqlen(char *arg)
+ }
+ #endif
+ 
++static int portsetcolour(char *arg) 
++{
++	int port,colour; 
++	if (sscanf(arg,"%i %i",&port,&colour) != 2) 
++		return EINVAL; 
++	if (port < 0 || port >= numports) 
++		return EINVAL; 
++	if (portv[port] == NULL) 
++		return ENXIO; 
++	portv[port]->colour= colour; 
++	return 0; 
++}
++
+ static char *port_getuser(uid_t uid)
+ {
+ 	static char buf[6];
+@@ -998,6 +1030,7 @@ static int print_port(FILE *fd,int i,int inclinactive)
+ 		printoutc(fd," IN:  pkts %10lld          bytes %20lld",portv[i]->pktsin,portv[i]->bytesin);
+ 		printoutc(fd," OUT: pkts %10lld          bytes %20lld",portv[i]->pktsout,portv[i]->bytesout);
+ #endif
++		printoutc(fd," colour:   %10d",portv[i]->colour);
+ 		for (ep=portv[i]->ep; ep != NULL; ep=ep->next) {
+ 			printoutc(fd,"  -- endpoint ID %04d module %-12s: %s",ep->fd_ctl,
+ 					portv[i]->ms->modname,(ep->descr)?ep->descr:"no endpoint description");
+@@ -1080,12 +1113,21 @@ static int portsethub(int val)
+ #ifdef FSTP
+ 		fstpshutdown();
+ #endif
+-		portflag(P_SETFLAG,HUB_TAG);
++		portflag(P_ADDFLAG,HUB_TAG);
+ 	} else
+ 		portflag(P_CLRFLAG,HUB_TAG);
+ 	return 0;
+ }
+ 
++static int portsetcolourful(int val) 
++{
++	if (val) {
++		portflag(P_ADDFLAG,COLOURFUL_TAG);
++	} else
++		portflag(P_CLRFLAG,COLOURFUL_TAG);
++	return 0;
++}
++
+ static int portsetvlan(char *arg)
+ {
+ 	int port,vlan;
+@@ -1366,6 +1408,7 @@ static struct comlist cl[]={
+ 	{"port/setnumports","N","set the number of ports",portsetnumports,INTARG},
+ 	/*{"port/setmacaddr","MAC","set the switch MAC address",setmacaddr,STRARG},*/
+ 	{"port/sethub","0/1","1=HUB 0=switch",portsethub,INTARG},
++	{"port/setcolourful","0/1","1=colourful 0=no colour",portsetcolourful,INTARG},
+ 	{"port/setvlan","N VLAN","set port VLAN (untagged)",portsetvlan,STRARG},
+ 	{"port/createauto","","create a port with an automatically allocated id (inactive|notallocatable)",portcreateauto,NOARG|WITHFILE},
+ 	{"port/create","N","create the port N (inactive|notallocatable)",portcreate,INTARG},
+@@ -1373,6 +1416,7 @@ static struct comlist cl[]={
+ 	{"port/allocatable","N 0/1","Is the port allocatable as unnamed? 1=Y 0=N",portallocatable,STRARG},
+ 	{"port/setuser","N user","access control: set user",portsetuser,STRARG},
+ 	{"port/setgroup","N user","access control: set group",portsetgroup,STRARG},
++	{"port/setcolour","N COLOUR","change colour of port",portsetcolour,STRARG},
+ 	{"port/epclose","N ID","remove the endpoint port N/id ID",epclose,STRARG},
+ #ifdef VDE_PQ2
+ 	{"port/defqlen","LEN","set the default queue length for new ports",defqlen,INTARG},
+diff --git a/src/vde_switch/port.h b/src/vde_switch/port.h
+index 306e8f4..7ff9215 100644
+--- a/src/vde_switch/port.h
++++ b/src/vde_switch/port.h
+@@ -71,6 +71,7 @@ int portflag(int op, int f);
+ #define P_CLRFLAG 3
+ 
+ #define HUB_TAG 0x1
++#define COLOURFUL_TAG 0x2
+ 
+ void port_init(int numports);
+ 
+-- 
+2.47.3
+
