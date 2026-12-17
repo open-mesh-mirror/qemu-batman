@@ -3,7 +3,7 @@
 #
 # Create the image for IMAGE=debian without root rights.
 #
-# Usage: ./create-debian-image.sh
+# Usage: ./setup-debian-image.sh
 #
 # Requires mmdebstrap, e2fsprogs (>= 1.47.1) and qemu-img. The current
 # user needs subuid/subgid ranges for user namespaces.
@@ -14,6 +14,7 @@
 #   SIZE       size of the filesystem (default: 8G)
 #   SSH_KEYS   file with public keys for root (default: keys from ssh-add -L)
 #   AUTOLOGIN  1 to log in root automatically on the console
+#   FORCE      1 to recreate an existing image
 
 set -e
 
@@ -104,9 +105,9 @@ if [ "$1" = "--customize" ]; then
 	exit 0
 fi
 
-if [ -e "${OUTPUT}" ]; then
-	echo "${OUTPUT} already exists" >&2
-	exit 1
+if [ -e "${OUTPUT}" ] && [ "${FORCE}" != 1 ]; then
+	echo "${OUTPUT} already exists, use FORCE=1 to recreate it"
+	exit 0
 fi
 
 tmpdir="$(mktemp -d)"

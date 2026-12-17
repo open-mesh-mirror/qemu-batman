@@ -17,22 +17,23 @@ Files
 ``run.sh``
   start the instances, interactive (inside screen) or in batch mode
 
-``create-debian-image.sh``
-  create ``debian.qcow2`` for ``IMAGE=debian`` (no root rights needed)
+``setup-debian-image.sh``
+  create ``debian.qcow2`` for ``IMAGE=debian`` (no root rights needed).
+  An existing image is kept unless ``FORCE=1`` is set
 
 ``setup-linux-next.sh``
   clone, configure and build the kernel for ``IMAGE=debian`` in
   ``linux-next/``
+
+``setup-network.sh``
+  create the bridge ``br-qemu`` with one tap interface per instance
+  (needs root rights)
 
 ``setup-qboot.sh``
   clone and build the qboot firmware for ``IMAGE=debian`` in ``qboot/``
 
 ``kernel.config``, ``kernel-kcsan.config``
   kernel configuration fragments for ``setup-linux-next.sh``
-
-``virtual-network.sh``
-  create the bridge ``br-qemu`` with one tap interface per instance
-  (needs root rights)
 
 ``examples/test-init-debian.sh``
   example for ``test-init.sh`` with the Debian image. ``test-init.sh`` is
@@ -51,7 +52,7 @@ The Debian image can be created with:
 
 .. code-block:: sh
 
-  ./create-debian-image.sh
+  ./setup-debian-image.sh
 
 It needs ``mmdebstrap``, ``e2fsprogs`` (1.47.1 or later) and
 ``qemu-img``. Settings like the Debian release or the SSH keys for root
@@ -91,7 +92,7 @@ Interactive
 .. code-block:: sh
 
   screen
-  ./virtual-network.sh
+  ./setup-network.sh
   ./run.sh
 
 Each instance gets its own screen window with the serial console. The
@@ -109,7 +110,7 @@ The instances run the test from ``test-init.sh`` and power off.
 ``run.sh`` prints the result of each instance and exits with 0 only when
 all of them passed. The console logs are stored in
 ``machines/console<N>.log``. ``NETWORK=mcast`` needs neither root
-rights nor ``virtual-network.sh``.
+rights nor ``setup-network.sh``.
 
 Settings
 --------
@@ -131,7 +132,7 @@ environment:
   number of instances (default: 3)
 
 ``NETWORK``
-  ``tap`` (default, from ``virtual-network.sh``) or ``mcast``
+  ``tap`` (default, from ``setup-network.sh``) or ``mcast``
 
 ``BATCH``
   ``1`` to enable the batch mode
@@ -143,7 +144,7 @@ environment:
   console log patterns which fail a batch run
 
 Local defaults can be stored in ``run.conf``, which is not tracked. It
-is read by ``run.sh`` and ``virtual-network.sh``. The environment still
+is read by ``run.sh`` and ``setup-network.sh``. The environment still
 has priority when the defaults are set like this:
 
 .. code-block:: sh

@@ -25,7 +25,7 @@ NUM_SESSIONS="${NUM_SESSIONS:-3}"
 IMAGE="${IMAGE:-openwrt}"
 KERNEL="${KERNEL:-linux-next/arch/x86/boot/bzImage}"
 QBOOT="${QBOOT:-qboot/build/bios.bin}"
-# tap: bridge from virtual-network.sh (needs root once)
+# tap: bridge from setup-network.sh (needs root once)
 # mcast: QEMU multicast hub on the host loopback, no root needed
 NETWORK="${NETWORK:-tap}"
 BATCH="${BATCH:-0}"
@@ -63,7 +63,7 @@ missing() {
 if [ ! -e "${BASE_IMG}" ]; then
 	case "${IMAGE}" in
 	openwrt) missing "${BASE_IMG}" "an OpenWrt x86-64 build" ;;
-	debian) missing "${BASE_IMG}" "./create-debian-image.sh" ;;
+	debian) missing "${BASE_IMG}" "./setup-debian-image.sh" ;;
 	esac
 fi
 if [ "${IMAGE}" = debian ]; then
@@ -79,7 +79,7 @@ fi
 if [ "${NETWORK}" = tap ]; then
 	for i in $(seq 1 "${NUM_SESSIONS}"); do
 		if [ ! -e "/sys/class/net/tap${i}" ]; then
-			echo "virtual-network.sh must be started first to create tap$i interface (or use NETWORK=mcast)" >&2
+			echo "setup-network.sh must be started first to create tap$i interface (or use NETWORK=mcast)" >&2
 			exit 1
 		fi
 	done

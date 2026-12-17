@@ -7,11 +7,11 @@
 !/.gitignore
 !/LICENSES/
 !/README.rst
-!/create-debian-image.sh
 !/examples/
-!/kernel.config
 !/kernel-kcsan.config
+!/kernel.config
 !/run.sh
+!/setup-debian-image.sh
 !/setup-linux-next.sh
+!/setup-network.sh
 !/setup-qboot.sh
-!/virtual-network.sh
