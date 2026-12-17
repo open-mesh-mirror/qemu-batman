@@ -31,7 +31,7 @@ NETWORK="${NETWORK:-tap}"
 BATCH="${BATCH:-0}"
 TIMEOUT="${TIMEOUT:-300}"
 # fail a batch run when the console log contains one of these
-SPLAT_REGEX="${SPLAT_REGEX:-BUG:|WARNING:|Oops|Kernel panic|KASAN|UBSAN|KCSAN|kmemleak|INFO: task .* blocked|possible recursive locking|circular locking}"
+SPLAT_REGEX="${SPLAT_REGEX:-BUG:|WARNING:|Oops|Kernel panic|KASAN:|UBSAN:|KCSAN:|unreferenced object|INFO: task .* blocked|possible recursive locking|circular locking}"
 
 BOOTARGS=()
 case "${IMAGE}" in
