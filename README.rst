@@ -147,6 +147,13 @@ environment:
 ``IMAGE``
   ``openwrt`` (default) or ``debian``
 
+``BASE_IMG``
+  disk image of the instances (default:
+  ``openwrt-x86-64-combined-ext4.img`` or ``debian.qcow2``)
+
+``BASE_IMG_FMT``
+  format of ``BASE_IMG`` (default: detected with ``qemu-img info``)
+
 ``KERNEL``
   kernel for the ``debian`` image (default:
   ``linux-next/arch/x86/boot/bzImage``)

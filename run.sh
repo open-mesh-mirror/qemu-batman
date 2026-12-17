@@ -38,12 +38,10 @@ BOOTARGS=()
 case "${IMAGE}" in
 openwrt)
 	BASE_IMG="${BASE_IMG:-openwrt-x86-64-combined-ext4.img}"
-	BASE_IMG_FMT=raw
 	BOOTARGS+=("-serial" "chardev:charconsole0")
 	;;
 debian)
 	BASE_IMG="${BASE_IMG:-debian.qcow2}"
-	BASE_IMG_FMT=qcow2
 	BOOTARGS+=("-bios" "${QBOOT}")
 	BOOTARGS+=("-kernel" "${KERNEL}")
 	BOOTARGS+=("-append" "root=/dev/sda rw console=hvc0 nokaslr tsc=reliable no_timer_check noreplace-smp rootfstype=ext4 rcupdate.rcu_expedited=1 reboot=t pci=lastbus=0 i8042.direct=1 i8042.dumbkbd=1 i8042.nopnp=1 i8042.noaux=1 no_hash_pointers")
@@ -66,6 +64,12 @@ if [ ! -e "${BASE_IMG}" ]; then
 	openwrt) missing "${BASE_IMG}" "an OpenWrt x86-64 build" ;;
 	debian) missing "${BASE_IMG}" "./setup-debian-image.sh" ;;
 	esac
+fi
+# OpenWrt x86 images can also be VMDK or qcow2, despite the .img suffix
+BASE_IMG_FMT="${BASE_IMG_FMT:-$(qemu-img info "${BASE_IMG}" | sed -n 's/^file format: //p')}"
+if [ -z "${BASE_IMG_FMT}" ]; then
+	echo "cannot detect the format of ${BASE_IMG}, set BASE_IMG_FMT" >&2
+	exit 1
 fi
 if [ "${IMAGE}" = debian ]; then
 	[ -e "${KERNEL}" ] || missing "${KERNEL}" "./setup-linux-next.sh"
