@@ -27,6 +27,8 @@ PACKAGES=(
 	# base system
 	systemd-sysv dbus kmod iproute2 iputils-ping isc-dhcp-client
 	openssh-server rng-tools5 less vim tcpdump trace-cmd
+	# command execution for the test suite (virtio-serial)
+	qemu-guest-agent
 	# build batctl and other tools in the instance
 	build-essential pkg-config flex bison
 	libnl-3-dev libnl-genl-3-dev libcap-dev libelf-dev libdw-dev
