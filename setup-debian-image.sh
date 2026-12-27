@@ -26,7 +26,7 @@ AUTOLOGIN="${AUTOLOGIN:-0}"
 PACKAGES=(
 	# base system
 	systemd-sysv dbus kmod iproute2 iputils-ping isc-dhcp-client
-	openssh-server rng-tools5 less vim tcpdump trace-cmd
+	openssh-server rng-tools5 less vim tcpdump trace-cmd ethtool
 	# command execution for the test suite (virtio-serial)
 	qemu-guest-agent
 	# build batctl and other tools in the instance
